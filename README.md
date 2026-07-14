@@ -30,6 +30,8 @@ The site automatically deploys to GitHub Pages when changes are pushed to the ma
 ```
 orien.ventures/
 ├── index.html          # Main landing page
+├── checkout/           # Merchant-of-record payment redirect
+│   └── index.html      # Forwards ?to=<stripe-url> to Stripe (allowlisted)
 ├── CNAME              # Custom domain configuration
 ├── README.md          # This file
 ├── .gitignore         # Git ignore rules
@@ -37,6 +39,18 @@ orien.ventures/
     ├── horizontal.jpeg
     └── [additional logo file]
 ```
+
+## Payment redirect (`/checkout/`)
+
+Orien Ventures LLC is the merchant of record for its subsidiary storefront(s).
+`/checkout/` is a branded interstitial that forwards a customer to Stripe so
+payment is presented and completed under the Orien Ventures brand:
+
+- The storefront links to `https://orien.ventures/checkout/?to=<stripe-url>`.
+- The page **only** forwards to `https://` URLs on `stripe.com` (or a
+  `*.stripe.com` subdomain). Any other target shows an error and does not
+  redirect — this prevents the endpoint from being abused as an open redirect.
+- After payment, Stripe returns the customer to the originating storefront.
 
 ## Services
 

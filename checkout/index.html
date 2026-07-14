@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Redirecting to secure payment — Orien Ventures.">
+    <title>Secure Payment — Orien Ventures</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0a0e27;
+            --accent: #4f46e5;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0a1628;
+            background-image: url('../logo/starry-ocean-bg.jpeg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 2rem;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 14, 39, 0.6);
+            z-index: -1;
+        }
+
+        .panel {
+            max-width: 520px;
+            width: 100%;
+            text-align: center;
+            background: rgba(10, 20, 40, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 3rem 2.5rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .logo-img {
+            height: 90px;
+            width: auto;
+            margin-bottom: 1.5rem;
+            filter: brightness(0.85) contrast(1.1) saturate(0.7);
+            opacity: 0.9;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        p {
+            color: var(--text);
+            margin-bottom: 0.5rem;
+        }
+
+        .muted {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .spinner {
+            width: 42px;
+            height: 42px;
+            margin: 1.75rem auto;
+            border: 3px solid rgba(165, 180, 252, 0.25);
+            border-top-color: #a5b4fc;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .cta {
+            display: inline-block;
+            margin-top: 1.5rem;
+            background: rgba(79, 70, 229, 0.9);
+            color: white;
+            padding: 0.85rem 2rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            border: 2px solid rgba(79, 70, 229, 0.9);
+            transition: all 0.3s ease;
+        }
+
+        .cta:hover {
+            background: rgba(79, 70, 229, 0.35);
+            transform: translateY(-2px);
+        }
+
+        .hidden { display: none; }
+
+        .error h1 { -webkit-text-fill-color: #fca5a5; }
+    </style>
+</head>
+<body>
+    <div class="panel" id="panel">
+        <img src="../logo/panorama.jpeg" alt="Orien Ventures" class="logo-img">
+
+        <div id="redirecting">
+            <h1>Redirecting to secure payment</h1>
+            <div class="spinner" role="status" aria-live="polite"></div>
+            <p>Taking you to Orien Ventures' secure Stripe checkout…</p>
+            <p class="muted">Your payment is processed by Orien Ventures LLC, the merchant of record. The charge will appear under the Orien Ventures brand.</p>
+            <a href="#" id="manual-continue" class="cta hidden">Continue to payment</a>
+        </div>
+
+        <div id="error" class="error hidden">
+            <h1>We couldn't start your payment</h1>
+            <p>This secure payment link is missing or invalid.</p>
+            <p class="muted">Please return to the store and try again, or contact support if the problem continues.</p>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Only forward to genuine Stripe hosts. This page is a public
+            // redirect endpoint, so an unrestricted target would be an open
+            // redirect that phishing could abuse. Allowlist Stripe only.
+            function isAllowedStripeURL(raw) {
+                if (!raw) return false;
+                var u;
+                try {
+                    u = new URL(raw);
+                } catch (e) {
+                    return false;
+                }
+                if (u.protocol !== 'https:') return false;
+                var host = u.hostname.toLowerCase();
+                return host === 'stripe.com' || host.endsWith('.stripe.com');
+            }
+
+            function showError() {
+                document.getElementById('redirecting').classList.add('hidden');
+                document.getElementById('error').classList.remove('hidden');
+            }
+
+            var params = new URLSearchParams(window.location.search);
+            var target = params.get('to');
+
+            if (!isAllowedStripeURL(target)) {
+                showError();
+                return;
+            }
+
+            // Offer a manual fallback in case the automatic redirect is blocked.
+            var manual = document.getElementById('manual-continue');
+            manual.href = target;
+            manual.classList.remove('hidden');
+
+            // Brief pause so the merchant-of-record branding is visible, then go.
+            window.setTimeout(function () {
+                window.location.replace(target);
+            }, 1200);
+        })();
+    </script>
+</body>
+</html>
