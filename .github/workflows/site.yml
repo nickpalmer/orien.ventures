@@ -1,0 +1,105 @@
+name: site
+
+# Checks and publishes the site. See docs/releasing.md.
+#   pull request, push to main -> checks only
+#   push of a v* tag -> also publishes to https://orien.ventures and creates a GitHub release
+#   manual run on a tag -> publishes that tag again, to roll back
+#
+# GitHub Pages serves the gh-pages branch. A push made with the workflow's own token does not
+# start a Pages build, so the production environment holds a PAGES_PUBLISH_TOKEN.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the release tag
+        if: github.ref_type == 'tag'
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Release tags look like v1.2.3"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      # There is no build: publish the pages, the images and the domain, and nothing else.
+      - name: Prepare the files to publish
+        run: |
+          mkdir dist
+          cp -r index.html checkout logo CNAME dist/
+          touch dist/.nojekyll
+          printf '{"sha":"%s","ref":"%s","environment":"production"}\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > dist/version.json
+      - name: Check the images the pages use
+        run: |
+          for page in index.html checkout/index.html; do
+            for image in $(grep -oE 'src="[^":]+"' "$page" | cut -d'"' -f2); do
+              test -s "dist/$(dirname "$page")/$image" || { echo "::error::$page uses $image, which is missing"; exit 1; }
+            done
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://orien.ventures
+    concurrency:
+      group: publish-production
+      cancel-in-progress: false
+    steps:
+      - name: Check the publishing token
+        env:
+          TOKEN: ${{ secrets.PAGES_PUBLISH_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::The production environment has no PAGES_PUBLISH_TOKEN; see docs/releasing.md"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: dist
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          token: ${{ secrets.PAGES_PUBLISH_TOKEN }}
+          path: published
+      - name: Publish
+        run: bash tools/publish.sh dist published
+      - name: Check the site
+        run: node tools/smoke.mjs dist https://orien.ventures
+
+  release:
+    needs: publish
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
