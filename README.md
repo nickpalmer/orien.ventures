@@ -12,7 +12,8 @@ Simply open `index.html` in your browser to preview the site locally.
 
 ### Deployment
 
-The site automatically deploys to GitHub Pages when changes are pushed to the main branch.
+Pushing a tag such as `v1.0.0` publishes the site. See [docs/releasing.md](docs/releasing.md) for setup,
+releases and rollback. Until that setup is done, every push to `main` goes live immediately.
 
 ## Custom Domain Configuration
 
